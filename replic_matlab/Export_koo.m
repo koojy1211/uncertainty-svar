@@ -6,6 +6,7 @@
 %       Output\shocks_A_nsr<tag>.csv    한국 블록 드로우별 U, F (긴 형태, Stata용)
 %       Output\shocks_B_nsr<tag>.csv    글로벌 블록 드로우별 UP*, UF*, F* (긴 형태, Stata용)
 %       Output\irf_KOR_nsr<tag>.csv     충격 × 변수 × 지평별 가중 16·50·84분위와 Fry-Pagan 모형
+%       Output\epsU_fp_nsr<tag>.csv     2단계 LP에 쓸 충격 계열 한 열 (ym, epsU_fp)   %%% [추가]
 
 clear; clc
 addpath('functions')
@@ -42,6 +43,10 @@ IRU  = reshape(permute(K.Draws_IRFs(:, jU,  1:H+1, :), [4 1 3 2]), NK, []);   % 
 IRUP = reshape(permute(G.Draws_IRFs(:, jUP, 1:H+1, :), [4 1 3 2]), NG, []);
 jA = fpidx(IRU,  wK);
 jB = fpidx(IRUP, wG);
+
+%%% [추가] 2단계 LP에 쓸 충격 계열: 한국 U의 Fry-Pagan 모형 계열 한 열 (shocks_A_nsr.csv에서 draw == jA인 epsU와 같음)
+fU = fullfile('Output', ['epsU_fp_nsr' tag '.csv']);
+writetable(table(ymK, squeeze(K.Draws_Shocks(:, jU, jA)), 'VariableNames', {'ym','epsU_fp'}), fU);
 
 
 %% 3. summary 시트: 월별 가중 중앙값, Pr(>0), Fry-Pagan (두 블록을 날짜 기준으로 맞춤)
@@ -139,3 +144,4 @@ fprintf('\n내보내기 완료 (tag = ''%s'')\n', tag);
 fprintf('  한국: 드로우 %d, ESS %.1f, %s ~ %s\n', NK, info.ESS(1), ymK{1}, ymK{end});
 fprintf('  글로벌: 드로우 %d, ESS %.1f, %s ~ %s\n', NG, info.ESS(2), ymG{1}, ymG{end});
 fprintf('  summary %d개월 (%s ~ %s), Fry-Pagan 드로우: 한국 %d, 글로벌 %d\n', numel(ym), ym{1}, ym{end}, jA, jB);
+fprintf('  2단계 LP용 충격 계열: %s (draw %d의 epsU)\n', fU, jA);   %%% [추가]

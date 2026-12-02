@@ -194,19 +194,3 @@ Run_SVAR_koo    %%% [수정] `Run_SVAR_koo.m` 파일 참고
 
 save(fullfile('Output','KOR_nsr_korea.mat'), 'Draws_IRFs','Draws_Shocks','w_save','RF_save', ...
      'Beta_save','Sigma_save','A0_save','shockNames','varNames','tz','exog','p','q','-v7.3');
-
-
-%%% [수정] 결과 요약: 월별 가중 중앙값, Pr(>0). svar_diff.do 8절 summary 시트와 같은 형식
-A = load(fullfile('Output','KOR_nsr_korea.mat'),  'Draws_Shocks','w_save','tz');
-B = load(fullfile('Output','KOR_nsr_global.mat'), 'Draws_Shocks','w_save','tz');
-wA = A.w_save(:);  wB = B.w_save(:);     %%% [수정] 가중치 (열벡터)
-med = @(E,w) arrayfun(@(t) wquant(E(t,:)', w, 0.5), (1:size(E,1))');
-EU  = squeeze(A.Draws_Shocks(:,5,:));    %%% [수정] 한국 5 U
-EF  = squeeze(A.Draws_Shocks(:,4,:));    %%% [수정] 한국 4 F
-EUP = squeeze(B.Draws_Shocks(:,5,:));    %%% [수정] 글로벌 5 UP*
-EUF = squeeze(B.Draws_Shocks(:,4,:));    %%% [수정] 글로벌 4 UF*
-EFg = squeeze(B.Draws_Shocks(:,3,:));    %%% [수정] 글로벌 3 F*
-ym  = cellstr(datestr(A.tz,'yyyy-mm'));
-tab = table(ym, med(EU,wA), (EU>0)*wA/sum(wA), med(EF,wA), med(EUP,wB), (EUP>0)*wB/sum(wB), med(EUF,wB), med(EFg,wB), ...
-      'VariableNames', {'ym','epsU_med','prU_pos','epsF_med','epsUP_med','prUP_pos','epsUF_med','epsFg_med'});
-writetable(tab, fullfile('Output','shocks_KOR_nsr.xlsx'), 'Sheet', 'summary');
