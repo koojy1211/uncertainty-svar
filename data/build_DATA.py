@@ -14,7 +14,7 @@ from openpyxl.utils import get_column_letter
 HERE  = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 OUT   = os.path.join(HERE, "DATA.xlsx")
 START = "2000-01-01"
-END   = "2025-12-01"
+END   = "2026-07-01"     # [수정] 2025-12 → 2026-07. KR EPU(2026M7)·미국 EPU(2026M11) 갱신(12/02). 끝은 KR EPU, EBP, 중국·한국 IP가 결정
 IDX   = pd.date_range(START, END, freq="MS")
 
 
@@ -268,7 +268,7 @@ for i, row in enumerate(META, 2):
         ws_m.cell(row=i, column=j, value=v).font = F
 r = len(META) + 3
 notes = [
-    "표본 2000M1–2025M12 (312개월). 시작은 전산업생산, 끝은 KR EPU가 결정.",
+    "표본 2000M1–2026M7 (319개월). 시작은 전산업생산, 끝은 KR EPU·EBP·중국 IP·한국 IP가 결정 (KR EPU, 미국 EPU 12/02 갱신).",   # [수정]
     "VAR 시트는 값이다(LEVEL을 위 VAR 변환 열대로 변환). 파란 헤더 = 글로벌 블록·더미, 회색 헤더 = 한국 블록.",
     "변수 순서는 블록 순서(글로벌 → 한국)만 의미가 있다. 블록 안 순서는 식별에 영향 없음.",
     "spread는 RATE_DXY.xlsx(1016_rate.xlsx). 기존 SPREAD_LONG.xlsx와 2025M12까지 값이 같다.",
