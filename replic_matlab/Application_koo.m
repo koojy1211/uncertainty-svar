@@ -39,9 +39,11 @@ save(datafile, 'data', 'dates', 'varNames');
 constant = 1;           % Add constant in VAR
 exog = [];              % Specify Position of Exogenous Variables (optional);
 
-p = 6;                  % Maximum lag order of factor VAR, LMN(2021) lag 차용
+p = 2;                  % Maximum lag order of factor VAR, LMN(2021) lag 차용   %%% [수정] 6 → 2 (글로벌 블록). 차분 모형 AIC 최소, 폭발 드로우 약 35% → 2%
                           % lag 12로 둘 시 한국 식 계수가 100개를 넘어서 LMN 따라 축소
 q = 2;                  % [수정] 한국 식에 들어가는 글로벌 변수 시차 (0~q)
+pK = 4;                 %%% [추가] 국내 블록 시차 (글로벌 블록은 위 p 그대로). 차분 모형 AIC 최소, p = 4부터 잔차 자기상관 해소
+tag = '_kr4g2';         %%% [추가] 결과 파일 이름 뒤 태그. 기준 스펙(국내 p = 6)은 ''   %%% [수정] '_krlag4' → '_kr4g2' (국내 4, 글로벌 2)
 
 h = 0;                  % Desired forecast horizon
 
@@ -173,7 +175,7 @@ cumulateWhich = [1 2 3 8];          %%% [수정] 차분 변수 IRF를 수준 반
 
 Run_SVAR_koo    %%% [수정] `Run_SVAR_koo.m` 파일 참고
 
-save(fullfile('Output','KOR_nsr_global.mat'), 'Draws_IRFs','Draws_Shocks','w_save','RF_save', ...
+save(fullfile('Output',['KOR_nsr_global' tag '.mat']), 'Draws_IRFs','Draws_Shocks','w_save','RF_save', ...   %%% [수정] 파일 이름에 tag
      'Beta_save','Sigma_save','A0_save','shockNames','varNames','tz','exog','p','-v7.3');   %%% [수정] 블록 2 실행 때 덮어써지므로 먼저 저장
 
 glob.post  = posteriors;    %%% [수정] 한국 Type A에서 쓸 글로벌 축약형 사후분포
@@ -188,9 +190,10 @@ SR = SRK;
 NS = NSK;  NT = NTK;        %%% [수정] 서사제약 + 2024M12 Type A 글로벌 기여 비교
 glob.idxC0 = constant + size(DUM,2) + (1:8);   %%% [수정] 한국 식 계수 중 글로벌 동시기 변수 행 (상수, 더미 다음)
 Qs_per_BetaSigma = 500;     %%% [수정] svar_diff.do Rk
+p = pK;                     %%% [추가] 국내 블록 시차. 글로벌 블록 저장과 glob 넘기기가 끝난 뒤라 글로벌 쪽에는 영향 없음
 cumulateWhich = [1 2 5];    %%% [수정] dlip, dlcpi, dlfx 누적
 
 Run_SVAR_koo    %%% [수정] `Run_SVAR_koo.m` 파일 참고
 
-save(fullfile('Output','KOR_nsr_korea.mat'), 'Draws_IRFs','Draws_Shocks','w_save','RF_save', ...
+save(fullfile('Output',['KOR_nsr_korea' tag '.mat']), 'Draws_IRFs','Draws_Shocks','w_save','RF_save', ...   %%% [수정] 파일 이름에 tag
      'Beta_save','Sigma_save','A0_save','shockNames','varNames','tz','exog','p','q','-v7.3');
