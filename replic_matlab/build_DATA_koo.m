@@ -91,6 +91,18 @@ if ~ismember('cpi_d11',cs.Properties.VariableNames) || sum(~isnan(cs.cpi_d11)) <
 end
 cs_d = todt(cs.('_date_'));
 
+% 미국 CPI (FRED CPIAUCSL, SA). 2025M10은 미발표라 앞뒤 달 로그 선형보간
+f  = fullfile(DD,'CPIAUCSL.xlsx');
+o  = detectImportOptions(f,'Sheet','Monthly','VariableNamingRule','preserve');
+o  = setvartype(o,'CPIAUCSL','double');
+uc = readtable(f,o);
+uc_d = todt(uc.observation_date);
+uc_v = uc.CPIAUCSL;
+k = find(year(uc_d) == 2025 & month(uc_d) == 10);
+if isscalar(k) && isnan(uc_v(k))
+    uc_v(k) = sqrt(uc_v(k-1)*uc_v(k+1));
+end
+
 
 %% 메인 모형 변수 (원단위)
 
@@ -101,6 +113,7 @@ L.oil     = mmean(sx('NECOS-701U003-D-4010102'), IDX);
 L.us2y    = align_m(sx('FRED-115-GS2'), IDX);
 L.ebp     = align_m(struct('d',eb_d,'v',eb.ebp), IDX);
 L.gz      = align_m(struct('d',eb_d,'v',eb.gz_spread), IDX);     % 글로벌 신용 변수 (EBP → GZ)
+L.uscpi   = align_m(struct('d',uc_d,'v',uc_v), IDX);                % 미국 CPI (글로벌 공급 충격 식별용)
 L.vix     = mmean(sx('BBG-BBG-VIX_Index'), IDX);
 L.usepu   = align_m(us_s, IDX);
 L.dxy     = align_m(struct('d',rd_d,'v',rd.dxy), IDX);
@@ -155,6 +168,7 @@ XT = struct2table(X);
 VS = { 'lusip','usip','log';  'lchn','chn','log';    'loil','oil','log';
        'us2y','us2y','lvl';   'ebp','ebp','lvl';     'lvix','vix','log';
        'lusepu','usepu','log'; 'ldxy','dxy','log';   'gz','gz','lvl';
+       'luscpi','uscpi','log';
        'lip','ip','log';      'lcpi','cpi','log';    'kr_call','kr_call','lvl';
        'spread','spread','lvl'; 'lfx','fx','log';    'lkrepu','krepu','log' };
 DUMMIES = [2020 3; 2020 4; 2020 5; 2020 6];
@@ -184,6 +198,7 @@ META = {
  'lusepu','VAR','글로벌','미국 EPU (News)','US_Policy_Uncertainty_Data.xlsx','Main News Index','지수','월','100×ln'
  'ldxy','VAR','글로벌','ICE 달러인덱스 (원화 미포함 6개 통화)','RATE_DXY.xlsx ← Investing.com 일별','US Dollar Index (DXY)','지수','일별 → 월평균','100×ln'
  'gz','VAR','글로벌','GZ credit spread','ebp_csv.csv','Fed FEDS Notes gz_spread','%p','월','수준'
+ 'luscpi','VAR','글로벌','미국 소비자물가지수 총지수 (SA)','CPIAUCSL.xlsx','FRED CPIAUCSL','1982-84=100','월 (2025M10 로그 선형보간)','100×ln'
  'lip','VAR','한국','전산업생산지수 (농림어업 제외, SA)','0929_data.xlsx','NECOS 901U033 M A00-2','2020=100','월','100×ln'
  'lcpi','VAR','한국','소비자물가지수 총지수 (X-13 계절조정 D11)','CPI_SA.xlsx ← EViews X-13 (1990M1–2026M9)','NECOS 901U009 M 0','2020=100','월','100×ln'
  'kr_call','VAR','한국','콜금리 1일 전체거래','call.xlsx','NECOS 817U002 D 010101000','%','일별 → 월평균','수준'
@@ -212,6 +227,7 @@ notes = {
  'VAR 시트는 값이다(LEVEL을 위 VAR 변환 열대로 변환).'
  '변수 순서는 블록 순서(글로벌 → 한국)만 의미가 있다. 블록 안 순서는 식별에 영향 없음.'
  'gz는 ebp_csv.csv의 gz_spread. ebp는 강건성용으로 VAR 시트에 남겨 둔다.'
+ 'luscpi의 2025M10은 원자료 미발표. 2025M9·M11 값의 로그 선형보간.'
  'spread는 RATE_DXY.xlsx(1016_rate.xlsx). 기존 SPREAD_LONG.xlsx와 2025M12까지 값이 같다.'
  'spread_bbb는 2000M10부터이고 BBB- 호가가 경직적이라 강건성 전용. RATE_DXY.xlsx는 prep_rate_dxy.py로 먼저 만든다.'
  'kr_call은 일별 단순평균. ECOS 월 통계(721Y001)와 차이 최대 0.08%p (2000–2025).'
