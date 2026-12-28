@@ -17,9 +17,9 @@ endYear   = 2026;
 
 %%% [수정] Data: data\DATA.xlsx, VAR sheet
 raw = readtable(fullfile('..','data','DATA.xlsx'),'Sheet','VAR');
-srcNames = {'lusip','lchn','loil','us2y','ebp','lvix','lusepu','ldxy', ...    %%% global block
+srcNames = {'lusip','lchn','loil','us2y','gz','lvix','lusepu','ldxy', ...     %%% global block
             'lip','lcpi','kr_call','spread','lfx','lkrepu'};                  %%% domestic block
-varNames = {'dlusip','dlchn','dloil','us2y','ebp','lvix','lusepu','dldxy', ...
+varNames = {'dlusip','dlchn','dloil','us2y','gz','lvix','lusepu','dldxy', ...
             'dlip','dlcpi','kr_call','spread','dlfx','lkrepu'};
 isDiff = logical([1 1 1 0 0 0 0 1 1 1 0 0 1 0]);    %%% [수정] 단위근 기각 못한 7개만 차분, 금리는 수준
 Ylev = raw{:, srcNames};
@@ -36,15 +36,15 @@ save(datafile, 'data', 'dates', 'varNames');
 
 % Model Specification
 
-constant = 1;           % Add constant in VAR
-exog = [];              % Specify Position of Exogenous Variables (optional);
+constant = 1;               % Add constant in VAR
+exog = [];                  % Specify Position of Exogenous Variables (optional);
 
-p = 2;                  % Maximum lag order of factor VAR, LMN(2021) lag 차용   %%% [수정] 6 → 2 (글로벌 블록). 차분 모형 AIC 최소, 폭발 드로우 약 35% → 2%
-                          % lag 12로 둘 시 한국 식 계수가 100개를 넘어서 LMN 따라 축소
-q = 2;                  % [수정] 한국 식에 들어가는 글로벌 변수 시차 (0~q)
-pK = 4;                 %%% [추가] 국내 블록 시차 (글로벌 블록은 위 p 그대로). 차분 모형 AIC 최소, p = 4부터 잔차 자기상관 해소
-tag = '_kr4g2_2607';    %%% [추가] 결과 파일 이름 뒤 태그. 기준 스펙(국내 p = 6)은 ''
-                        %%% [수정] '_krlag4' → '_kr4g2' (국내 4, 글로벌 2) → '_kr4g2_2607' (표본 끝 2026M7)
+p = 2;                      % Maximum lag order of factor VAR, LMN(2021) lag 차용   %%% [수정] 6 → 2 (글로벌 블록). 차분 모형 AIC 최소, 폭발 드로우 약 35% → 2%
+                              % lag 12로 둘 시 한국 식 계수가 100개를 넘어서 LMN 따라 축소
+q = 2;                      % [수정] 한국 식에 들어가는 글로벌 변수 시차 (0~q)
+pK = 4;                     %%% [추가] 국내 블록 시차 (글로벌 블록은 위 p 그대로). 차분 모형 AIC 최소, p = 4부터 잔차 자기상관 해소
+tag = '_kr4g2_2607_r6gz';   %%% [추가] 결과 파일 이름 뒤 태그. 기준 스펙(국내 p = 6)은 ''
+                            %%% [수정] '_krlag4' → '_kr4g2' (국내 4, 글로벌 2) → '_kr4g2_2607' (표본 끝 2026M7)
 
 h = 0;                  % Desired forecast horizon
 
@@ -86,7 +86,7 @@ agnostic = 'irfs';  % select: 'structural' or 'irfs';
         %%% [수정] 충격 번호는 처음 나온 순서: 글로벌 1 D*, 2 MP*, 3 F*, 4 UF*, 5 UP*, 6~8 잔여 / 한국 1 S, 2 D, 3 MP, 4 F, 5 U, 6 잔여
         SRG{1}  = {'D*', {'dlusip','dlchn','dloil','us2y'} ,0, -1};   %%% [수정] D*: 미·중 IP, 유가, 미 2년 ↓
         SRG{2}  = {'MP*',{'us2y'}                          ,0,  1};   %%% [수정] MP*: 미 2년 ↑
-        SRG{3}  = {'F*', {'ebp'}                           ,0,  1};   %%% [수정] F*: EBP ↑
+        SRG{3}  = {'F*', {'gz'}                            ,0,  1};   %%% [수정] F*: GZ ↑
         SRG{4}  = {'UF*',{'lvix'}                          ,0,  1};   %%% [수정] UF*: VIX ↑
         SRG{5}  = {'UP*',{'lusepu'}                        ,0,  1};   %%% [수정] UP*: 미 EPU ↑
 
@@ -100,6 +100,9 @@ agnostic = 'irfs';  % select: 'structural' or 'irfs';
         SRK{8}  = {'MP', {'dlfx'}                          ,0, -1};   %%% [수정] MP: 원/달러 ↓ (절상)
         SRK{9}  = {'F',  {'spread'}                        ,0,  1};   %%% [수정] F: 스프레드 ↑
         SRK{10} = {'U',  {'lkrepu'}                        ,0,  1};   %%% [수정] U: KR EPU ↑
+        SRK{11} = {'D',  {'spread','lkrepu'}               ,0,  1};   %%% [추가] D: 스프레드·KR EPU ↑
+        SRK{12} = {'MP', {'dlcpi'}                         ,0, -1};   %%% [추가] MP: CPI ↓
+        SRK{13} = {'MP', {'spread'}                        ,0,  1};   %%% [추가] MP: 스프레드 ↑
 
     % Set up Elasticity Bound Restrictions
 
@@ -190,7 +193,7 @@ exog = [DUM, GX];
 SR = SRK;
 NS = NSK;  NT = NTK;        %%% [수정] 서사제약 + 2024M12 Type A 글로벌 기여 비교
 glob.idxC0 = constant + size(DUM,2) + (1:8);   %%% [수정] 한국 식 계수 중 글로벌 동시기 변수 행 (상수, 더미 다음)
-Qs_per_BetaSigma = 500;     %%% [수정] svar_diff.do Rk
+Qs_per_BetaSigma = 5000;    %%% [수정] svar_diff.do Rk
 p = pK;                     %%% [추가] 국내 블록 시차. 글로벌 블록 저장과 glob 넘기기가 끝난 뒤라 글로벌 쪽에는 영향 없음
 cumulateWhich = [1 2 5];    %%% [수정] dlip, dlcpi, dlfx 누적
 
