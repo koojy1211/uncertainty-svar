@@ -1,5 +1,5 @@
 % build_DATA_world_koo.m
-% DATA_world.xlsx 생성. build_DATA_koo.m에 world 변수(lwip, wsir, lwcpi)만 추가한 판. replic_matlab 폴더에서 실행
+% DATA_world.xlsx 생성. build_DATA_koo.m에 world 변수(lwip, wsir, lwcpi, lgepu)만 추가한 판. replic_matlab 폴더에서 실행
 % 원자료는 ..\data. RATE_DXY.xlsx는 prep_rate_dxy.py로 먼저 만들어 둔다
 % CPI_SA.xlsx는 EViews X-13으로 만든 계절조정 CPI (1990M1–2026M9)
 % 기존 DATA_world.xlsx는 DATA_world_prev.xlsx로 복사해 두고, 공통 열 차이를 출력한 뒤 덮어쓴다
@@ -194,6 +194,18 @@ L.wip  = 100*exp(cumsum(sum(WT .* [zeros(1,4); diff(log(WI))], 2)));
 L.wsir = sum(WT .* WR, 2);
 L.wcpi = 100*exp(cumsum(sum(WT .* [zeros(1,4); diff(log(WP))], 2)));
 
+% 정책 불확실성: 글로벌 EPU (GEPU, 경상 GDP 가중). 한국이 포함된 지수라 한국 몫을 뺀 gepux도 같이 만든다
+f  = fullfile(DD,'Global_Policy_Uncertainty_Data.xlsx');
+o  = detectImportOptions(f,'VariableNamingRule','preserve');
+o  = setvartype(o,{'Year','Month'},'char');
+o  = setvartype(o,{'GEPU_current'},'double');
+ge = readtable(f,o);
+yr = str2double(ge.Year);  mo = str2double(ge.Month);
+ok = ~isnan(yr) & ~isnan(mo);
+L.gepu  = align_m(struct('d',datetime(yr(ok),mo(ok),1),'v',ge.GEPU_current(ok)), IDX);
+wkr     = 0.022;                                          % 구성국 GDP 합에서 한국 비중 (근사치)
+L.gepux = (L.gepu - wkr*100*L.krepu/mean(L.krepu(year(IDX) <= 2015))) / (1 - wkr);
+
 LT = struct2table(L);
 miss = sum(isnan(LT{:,:}),1);
 if any(miss)
@@ -240,6 +252,7 @@ VS = { 'lusip','usip','log';  'lchn','chn','log';    'loil','oil','log';
        'lusepu','usepu','log'; 'ldxy','dxy','log';   'gz','gz','lvl';
        'luscpi','uscpi','log';
        'lwip','wip','log';    'wsir','wsir','lvl';   'lwcpi','wcpi','log';
+       'lgepu','gepu','log';  'lgepux','gepux','log';
        'lip','ip','log';      'lcpi','cpi','log';    'kr_call','kr_call','lvl';
        'spread','spread','lvl'; 'lfx','fx','log';    'lkrepu','krepu','log' };
 DUMMIES = [2020 3; 2020 4; 2020 5; 2020 6];
@@ -273,6 +286,8 @@ META = {
  'lwip','VAR','글로벌','World 산업생산 (미·유로·일·중, 무역가중)','CPB-world-trade-monitor-july-2026.xlsx, 미일중유럽_교역액_억달러_월별.xlsx','ipz_us·e6·jp·cn_qnmi_sm','2000M1=100','월, 로그증가율 가중평균 누적','100×ln'
  'wsir','VAR','글로벌','World 금리 (미·유로·일 그림자금리, 중국 정책금리, 무역가중)','SSR_Estimates_20260828.xlsx, BIS_CN_policy_rate.xlsx, 미일중유럽_교역액_억달러_월별.xlsx','Krippner SSR, BIS WS_CBPOL M CN','%','월평균 (중국은 월말)','수준'
  'lwcpi','VAR','글로벌','World 소비자물가 (미·유로·일·중, SA, 무역가중)','CPIAUCSL.xlsx, Haver_world_data.xlsx, 미일중유럽_교역액_억달러_월별.xlsx','CPIAUCSL, H023HICP, JPCIJ2, H924PC','2000M1=100','월, 로그증가율 가중평균 누적','100×ln'
+ 'lgepu','VAR','글로벌','글로벌 EPU (GDP 가중, 한국 포함)','Global_Policy_Uncertainty_Data.xlsx','GEPU_current','지수','월','100×ln'
+ 'lgepux','VAR','글로벌','글로벌 EPU에서 한국 몫을 뺀 것 (강건성, 한국 비중 2.2% 근사)','Global_Policy_Uncertainty_Data.xlsx, Korea_Policy_Uncertainty_Data.xlsx','GEPU_current, SK EPU','지수','월','100×ln'
  'lip','VAR','한국','전산업생산지수 (농림어업 제외, SA)','0929_data.xlsx','NECOS 901U033 M A00-2','2020=100','월','100×ln'
  'lcpi','VAR','한국','소비자물가지수 총지수 (X-13 계절조정 D11)','CPI_SA.xlsx ← EViews X-13 (1990M1–2026M9)','NECOS 901U009 M 0','2020=100','월','100×ln'
  'kr_call','VAR','한국','콜금리 1일 전체거래','call.xlsx','NECOS 817U002 D 010101000','%','일별 → 월평균','수준'
@@ -302,7 +317,7 @@ notes = {
  '변수 순서는 블록 순서(글로벌 → 한국)만 의미가 있다. 블록 안 순서는 식별에 영향 없음.'
  'gz는 ebp_csv.csv의 gz_spread. ebp는 강건성용으로 VAR 시트에 남겨 둔다.'
  'luscpi의 2025M10은 원자료 미발표. 2025M9·M11 값의 로그 선형보간.'
- 'world 글로벌 블록은 lusip·lchn·us2y·luscpi 대신 lwip·wsir·lwcpi를 쓴다. 나머지 글로벌 변수는 공통.'
+ 'world 글로벌 블록은 lusip·lchn·us2y·luscpi·lusepu 대신 lwip·wsir·lwcpi·lgepu를 쓴다. 나머지 글로벌 변수는 공통.'
  '무역비중은 한국의 대미·대EU27(영국 제외)·대일·대중 교역액 직전 12개월 합 기준. 유럽의 생산·물가·금리는 유로지역.'
  'spread는 RATE_DXY.xlsx(1016_rate.xlsx). 기존 SPREAD_LONG.xlsx와 2025M12까지 값이 같다.'
  'spread_bbb는 2000M10부터이고 BBB- 호가가 경직적이라 강건성 전용. RATE_DXY.xlsx는 prep_rate_dxy.py로 먼저 만든다.'

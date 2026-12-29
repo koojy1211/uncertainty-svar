@@ -11,7 +11,7 @@
 clear; clc
 addpath('functions')
 
-tag  = '_kr4g2_2607_r6gz';  % 추정 파일 이름 뒤 태그. 기준 스펙 '', 한국 블록 p = 4 스펙 '_krlag4'
+tag  = '_kr4g2_2607_us';  % 추정 파일 이름 뒤 태그. 기준 스펙 '', 한국 블록 p = 4 스펙 '_krlag4'
 H    = 48;                  % IRF 요약 지평 (개월)
 wide = 1;                   % 1이면 엑셀에 드로우별 충격 시트(넓은 형태)도 저장. 시트당 수십 초 걸림
 
@@ -61,8 +61,27 @@ S = table(ym, med(EU, wK), (EU > 0)*wK/sum(wK), EU(:, jA), med(EF, wK), EF(:, jA
           'VariableNames', {'ym','epsU_med','prU_pos','epsU_fp','epsF_med','epsF_fp', ...
                             'epsUP_med','prUP_pos','epsUP_fp','epsUF_med','epsFg_med'});
 
+% 나머지 식별 충격(국내 S, D, MP / 글로벌 S*, D*, MP*)의 월별 가중 중앙값. 글로벌은 이름 뒤에 g
+xK = setdiff(reshape(K.shockNames, 1, []), {'U','F'}, 'stable');
+xG = setdiff(reshape(G.shockNames, 1, []), {'UP*','UF*','F*'}, 'stable');
+nmG = @(s) [strrep(s, '*', '') 'g'];
+for k = 1:numel(xK)
+    S.(['eps' xK{k} '_med']) = med(squeeze(K.Draws_Shocks(iK, find(strcmp(K.shockNames, xK{k})), :)), wK);
+end
+for k = 1:numel(xG)
+    S.(['eps' nmG(xG{k}) '_med']) = med(squeeze(G.Draws_Shocks(iG, find(strcmp(G.shockNames, xG{k})), :)), wG);
+end
+
 fX = fullfile('Output', ['shocks_KOR_nsr' tag '.xlsx']);
-if exist(fX, 'file'), delete(fX); end      % 이전 실행에서 남은 시트가 섞이지 않게
+for k = 1:10                               % 이전 실행에서 남은 시트가 섞이지 않게. 잠겨 있으면 1초씩 다시 시도
+    if ~exist(fX, 'file'), break; end
+    wst = warning('off', 'all');  delete(fX);  warning(wst);
+    if exist(fX, 'file'), pause(1); end
+end
+if exist(fX, 'file')                        % 끝까지 잠겨 있으면 시각을 붙인 새 이름으로 저장
+    fX = strrep(fX, '.xlsx', ['_' datestr(now, 'mmdd_HHMMSS') '.xlsx']);
+    fprintf('기존 엑셀이 잠겨 있어 새 이름으로 저장: %s\n', fX);
+end
 writetable(S, fX, 'Sheet', 'summary');
 
 %%% [수정] 2단계 LP에 쓸 충격 계열: 국내 U, F와 글로벌 UP*, UF*, F*의 월별 가중 중앙값을 각각 표준편차 1로 맞춘 것 (두 블록 공통 기간)
@@ -71,6 +90,16 @@ mz = @(m) m / std(m);
 fU = fullfile('Output', ['eps_med_nsr' tag '.csv']);
 writetable(table(ym, mz(med(EU, wK)), mz(med(EF, wK)), mz(med(EUP, wG)), mz(med(EUF, wG)), mz(med(EFg, wG)), ...
                  'VariableNames', {'ym','epsU_med_std','epsF_med_std','epsUP_med_std','epsUF_med_std','epsFg_med_std'}), fU);
+
+% 식별한 충격 전체의 월별 가중 중앙값 (각각 표준편차 1). 열 이름은 국내 S·D·MP·F·U, 글로벌은 뒤에 g
+Ea = table(ym, 'VariableNames', {'ym'});
+for k = 1:numel(K.shockNames)
+    Ea.(K.shockNames{k}) = mz(med(squeeze(K.Draws_Shocks(iK, k, :)), wK));
+end
+for k = 1:numel(G.shockNames)
+    Ea.([strrep(G.shockNames{k}, '*', '') 'g']) = mz(med(squeeze(G.Draws_Shocks(iG, k, :)), wG));
+end
+writetable(Ea, fullfile('Output', ['eps_all_nsr' tag '.csv']));
 
 
 %% 4. info 시트: 블록별 채택 수, ESS, 서로 다른 축약형 추출 수, 표본, Fry-Pagan 드로우 번호
@@ -89,6 +118,7 @@ writetable(table((1:NK)', wK, K.RF_save(:), 'VariableNames', {'draw','w','rfdraw
 writetable(table((1:NG)', wG, G.RF_save(:), 'VariableNames', {'draw','w','rfdraw'}), fX, 'Sheet', 'B_weights');
 
 if wide == 1
+    fprintf('드로우별 충격 시트 11개를 저장하는 중. 몇 분 걸린다\n');
     wt = @(E, ymb, nm) [table(ymb, 'VariableNames', {'ym'}), ...
          array2table(E, 'VariableNames', arrayfun(@(k) sprintf('%s%d', nm, k), 1:size(E, 2), 'UniformOutput', false))];
     writetable(wt(squeeze(K.Draws_Shocks(:, jU,  :)), ymK, 'epsU'),  fX, 'Sheet', 'A_epsU');
@@ -96,6 +126,12 @@ if wide == 1
     writetable(wt(squeeze(G.Draws_Shocks(:, jUP, :)), ymG, 'epsUP'), fX, 'Sheet', 'B_epsUP');
     writetable(wt(squeeze(G.Draws_Shocks(:, jUF, :)), ymG, 'epsUF'), fX, 'Sheet', 'B_epsUF');
     writetable(wt(squeeze(G.Draws_Shocks(:, jFg, :)), ymG, 'epsFg'), fX, 'Sheet', 'B_epsFg');
+    for k = 1:numel(xK)
+        writetable(wt(squeeze(K.Draws_Shocks(:, find(strcmp(K.shockNames, xK{k})), :)), ymK, ['eps' xK{k}]), fX, 'Sheet', ['A_eps' xK{k}]);
+    end
+    for k = 1:numel(xG)
+        writetable(wt(squeeze(G.Draws_Shocks(:, find(strcmp(G.shockNames, xG{k})), :)), ymG, ['eps' nmG(xG{k})]), fX, 'Sheet', ['B_eps' nmG(xG{k})]);
+    end
 end
 
 
@@ -119,7 +155,7 @@ writetable(B, fullfile('Output', ['shocks_B_nsr' tag '.csv']));
 %% 7. IRF 요약 CSV: 충격 × 변수 × 지평별 가중 16·50·84분위와 Fry-Pagan 모형
 % 1 s.d. 충격, 차분 변수는 누적한 수준 반응. 글로벌 충격의 한국 변수 반응은 아직 계산하지 않음
 
-blk = {K, wK, jA, {'U', 'F'}; G, wG, jB, {'UP*', 'UF*', 'F*'}};
+blk = {K, wK, jA, [{'U', 'F'}, xK]; G, wG, jB, [{'UP*', 'UF*', 'F*'}, xG]};
 R = [];  nmS = {};  nmV = {};
 for b = 1:2
     Bk = blk{b, 1};  w = blk{b, 2};  jfp = blk{b, 3};
