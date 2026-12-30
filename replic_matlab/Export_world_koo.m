@@ -15,7 +15,8 @@ addpath('functions')
 gver = 'world';             % 'us' / 'world' (Application_world_koo.m과 같게)
 epu  = 'lgepu';             % world의 정책 불확실성. 'lgepu': 글로벌 EPU / 'lgepux': 한국 몫을 뺀 글로벌 EPU / 'lusepu': 미국 EPU
 if strcmp(gver,'us'), epu = 'lusepu'; end
-tag  = ['_kr4g2_2607_' gver strrep(['_' epu(2:end)],'_usepu','')];  % 추정 파일 이름 뒤 태그. 기준 스펙 '', 한국 블록 p = 4 스펙 '_krlag4'
+tag  = ['_kr4g2_2607_' gver strrep(['_' epu(2:end)],'_usepu','') '_lev'];  % 추정 파일 이름 뒤 태그. 기준 스펙 '', 한국 블록 p = 4 스펙 '_krlag4'
+if strcmp(gver,'us'), tag = strrep(tag,'_us_lev','_us_ssr_lev'); end   % 미국 버전 금리는 그림자금리
 H    = 48;                  % IRF 요약 지평 (개월)
 wide = 1;                   % 1이면 엑셀에 드로우별 충격 시트(넓은 형태)도 저장. 시트당 수십 초 걸림
 
@@ -157,7 +158,7 @@ writetable(B, fullfile('Output', ['shocks_B_nsr' tag '.csv']));
 
 
 %% 7. IRF 요약 CSV: 충격 × 변수 × 지평별 가중 16·50·84분위와 Fry-Pagan 모형
-% 1 s.d. 충격, 차분 변수는 누적한 수준 반응. 글로벌 충격의 한국 변수 반응은 아직 계산하지 않음
+% 1 s.d. 충격에 대한 수준 반응 (수준 변수라 누적하지 않음). 글로벌 충격의 한국 변수 반응은 아직 계산하지 않음
 
 blk = {K, wK, jA, [{'U', 'F'}, xK]; G, wG, jB, [{'UP*', 'UF*', 'F*'}, xG]};
 R = [];  nmS = {};  nmV = {};

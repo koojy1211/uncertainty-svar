@@ -6,7 +6,6 @@
       {
         "id": "34c05f71f299c15b",
         "type": "tabs",
-        "dimension": 64.91228070175438,
         "children": [
           {
             "id": "7eb3e6e1545de3c2",
@@ -37,23 +36,6 @@
               },
               "icon": "lucide-file",
               "title": "temp_수식 정리"
-            }
-          }
-        ]
-      },
-      {
-        "id": "a39230c256ea3f59",
-        "type": "tabs",
-        "dimension": 35.08771929824561,
-        "children": [
-          {
-            "id": "15e3f1ef237068c3",
-            "type": "leaf",
-            "state": {
-              "type": "graph",
-              "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Graph view"
             }
           }
         ]
@@ -225,10 +207,10 @@
   },
   "active": "7eb3e6e1545de3c2",
   "lastOpenFiles": [
-    "글로벌 블록 조정.md",
-    "변수 선택 근거 정리.md",
     "temp_수식 정리.md",
+    "변수 선택 근거 정리.md",
     "Forbes et al..md",
+    "글로벌 블록 조정.md",
     "링크를 만들거나.md"
   ]
 }

@@ -104,6 +104,17 @@ if isscalar(k) && isnan(uc_v(k))
 end
 
 
+% 미국 그림자금리 (Krippner, 월평균)
+C  = readcell(fullfile(DD,'SSR_Estimates_20260828.xlsx'),'Sheet','D. Monthly average SSR series');
+H  = strs(C);
+[r0, c0] = find(H == "US SSR", 1);
+if isempty(r0), error('SSR 시트에서 US SSR을 못 찾음'); end
+sd = cellfun(@ymd1, C(r0+1:end, c0-1));                   % yyyymmdd
+ss = cellfun(@num1, C(r0+1:end, c0));
+ok = ~isnan(sd);
+ss_s = struct('d',datetime(floor(sd(ok)/10000), mod(floor(sd(ok)/100),100), 1),'v',ss(ok));
+
+
 %% 메인 모형 변수 (원단위)
 
 L = struct();
@@ -111,6 +122,7 @@ L.usip    = align_m(sx('BBG-BBG-IP_Index'), IDX);
 L.chn     = align_m(cpb_row(cpbf,'inpro_out','ipz_cn_qnmi_sm'), IDX);
 L.oil     = mmean(sx('NECOS-701U003-D-4010102'), IDX);
 L.us2y    = align_m(sx('FRED-115-GS2'), IDX);
+L.us_ssr  = align_m(ss_s, IDX);                                     % 미국 그림자금리 (미국 버전 글로벌 금리)
 L.ebp     = align_m(struct('d',eb_d,'v',eb.ebp), IDX);
 L.gz      = align_m(struct('d',eb_d,'v',eb.gz_spread), IDX);     % 글로벌 신용 변수 (EBP → GZ)
 L.uscpi   = align_m(struct('d',uc_d,'v',uc_v), IDX);                % 미국 CPI (글로벌 공급 충격 식별용)
@@ -166,7 +178,7 @@ XT = struct2table(X);
 %% VAR 시트: (이름, LEVEL 열, 변환)
 
 VS = { 'lusip','usip','log';  'lchn','chn','log';    'loil','oil','log';
-       'us2y','us2y','lvl';   'ebp','ebp','lvl';     'lvix','vix','log';
+       'us2y','us2y','lvl';   'us_ssr','us_ssr','lvl';  'ebp','ebp','lvl';     'lvix','vix','log';
        'lusepu','usepu','log'; 'ldxy','dxy','log';   'gz','gz','lvl';
        'luscpi','uscpi','log';
        'lip','ip','log';      'lcpi','cpi','log';    'kr_call','kr_call','lvl';
@@ -193,6 +205,7 @@ META = {
  'lchn','VAR','글로벌','중국 산업생산 (SA, 수입가중)','CPB-world-trade-monitor-july-2026.xlsx','ipz_cn_qnmi_sm','2021=100','월','100×ln'
  'loil','VAR','글로벌','두바이유 현물','0929_data.xlsx','NECOS 701U003 D 4010102','USD/배럴','일별 → 월평균','100×ln'
  'us2y','VAR','글로벌','미 국채 2년 (CMT)','0929_data.xlsx','FRED GS2','%','월','수준'
+ 'us_ssr','VAR','글로벌','미국 그림자금리 (Krippner SSR)','SSR_Estimates_20260828.xlsx','US SSR','%','월평균','수준'
  'ebp','VAR','글로벌','GZ excess bond premium (강건성)','ebp_csv.csv','Fed FEDS Notes ebp','%p','월','수준'
  'lvix','VAR','글로벌','VIX','0929_data.xlsx','BBG VIX Index','지수','일별 → 월평균','100×ln'
  'lusepu','VAR','글로벌','미국 EPU (News)','US_Policy_Uncertainty_Data.xlsx','Main News Index','지수','월','100×ln'
@@ -227,6 +240,7 @@ notes = {
  'VAR 시트는 값이다(LEVEL을 위 VAR 변환 열대로 변환).'
  '변수 순서는 블록 순서(글로벌 → 한국)만 의미가 있다. 블록 안 순서는 식별에 영향 없음.'
  'gz는 ebp_csv.csv의 gz_spread. ebp는 강건성용으로 VAR 시트에 남겨 둔다.'
+ '미국 버전 글로벌 금리는 us_ssr. us2y는 강건성용으로 VAR 시트에 남겨 둔다.'
  'luscpi의 2025M10은 원자료 미발표. 2025M9·M11 값의 로그 선형보간.'
  'spread는 RATE_DXY.xlsx(1016_rate.xlsx). 기존 SPREAD_LONG.xlsx와 2025M12까지 값이 같다.'
  'spread_bbb는 2000M10부터이고 BBB- 호가가 경직적이라 강건성 전용. RATE_DXY.xlsx는 prep_rate_dxy.py로 먼저 만든다.'
@@ -407,4 +421,22 @@ ok = ~isnat(d) & ~isnan(v);
 [dd, o] = sort(d(ok));
 vv = v(ok);
 s = struct('d', dd, 'v', vv(o));
+end
+
+function S = strs(C)
+% 셀 배열에서 글자 칸만 string으로, 나머지는 빈 문자열
+S = strings(size(C));
+isT = cellfun(@(x) ischar(x) || isstring(x), C);
+S(isT) = strtrim(string(C(isT)));
+end
+
+function y = ymd1(x)
+% 날짜(datetime 또는 'yyyy-MM-dd' 글자) → yyyymmdd, 아니면 NaN
+y = NaN;
+if isdatetime(x)
+    y = year(x)*10000 + month(x)*100 + day(x);
+elseif ischar(x) || isstring(x)
+    p = regexp(char(x), '^(\d{4})-(\d{2})-(\d{2})', 'tokens', 'once');
+    if ~isempty(p), y = str2double(p{1})*10000 + str2double(p{2})*100 + str2double(p{3}); end
+end
 end

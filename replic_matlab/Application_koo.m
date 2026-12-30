@@ -17,15 +17,12 @@ endYear   = 2026;
 
 %%% [수정] Data: data\DATA.xlsx, VAR sheet
 raw = readtable(fullfile('..','data','DATA.xlsx'),'Sheet','VAR');
-srcNames = {'lusip','luscpi','us2y','loil','gz','lvix','lusepu','ldxy', ...     %%% global block
+srcNames = {'lusip','luscpi','us_ssr','loil','gz','lvix','lusepu','ldxy', ...     %%% global block
             'lip','lcpi','kr_call','spread','lfx','lkrepu'};                  %%% domestic block
-varNames = {'dlusip','dluscpi','us2y','dloil','gz','lvix','lusepu','dldxy', ...
-            'dlip','dlcpi','kr_call','spread','dlfx','lkrepu'};
-isDiff = logical([1 1 0 1 0 0 0 1 1 1 0 0 1 0]);    %%% [수정] 단위근 기각 못한 7개만 차분, 금리는 수준
-Ylev = raw{:, srcNames};
-data = Ylev(2:end, :);
-data(:, isDiff) = diff(Ylev(:, isDiff));
-dates = datenum(raw.date(2:end));
+varNames = {'lusip','luscpi','us_ssr','loil','gz','lvix','lusepu','ldxy', ...
+            'lip','lcpi','kr_call','spread','lfx','lkrepu'};
+data = raw{:, srcNames};                            %%% [수정] 차분하지 않고 로그 수준 그대로
+dates = datenum(raw.date);
 dv = datevec(dates);
 keep = dv(:,1) >= startYear & dv(:,1) <= endYear;
 data = data(keep, :);
@@ -39,16 +36,16 @@ save(datafile, 'data', 'dates', 'varNames');
 constant = 1;               % Add constant in VAR
 exog = [];                  % Specify Position of Exogenous Variables (optional);
 
-p = 2;                      % Maximum lag order of factor VAR, LMN(2021) lag 차용   %%% [수정] 6 → 2 (글로벌 블록). 차분 모형 AIC 최소, 폭발 드로우 약 35% → 2%
+p = 2;                      % Maximum lag order of factor VAR, LMN(2021) lag 차용   %%% [수정] 6 → 2 (글로벌 블록). 수준에서도 AIC 최소
                               % lag 12로 둘 시 한국 식 계수가 100개를 넘어서 LMN 따라 축소
 q = 2;                      % [수정] 한국 식에 들어가는 글로벌 변수 시차 (0~q)
-pK = 4;                     %%% [추가] 국내 블록 시차 (글로벌 블록은 위 p 그대로). 차분 모형 AIC 최소, p = 4부터 잔차 자기상관 해소
-tag = '_kr4g2_2607_us';   %%% [추가] 결과 파일 이름 뒤 태그. 기준 스펙(국내 p = 6)은 ''
+pK = 4;                     %%% [추가] 국내 블록 시차 (글로벌 블록은 위 p 그대로). 수준 모형 AIC 최소 (글로벌 시차 q = 2일 때)
+tag = '_kr4g2_2607_us_ssr_lev';   %%% [추가] 결과 파일 이름 뒤 태그. 기준 스펙(국내 p = 6)은 ''
                             %%% [수정] '_krlag4' → '_kr4g2' (국내 4, 글로벌 2) → '_kr4g2_2607' (표본 끝 2026M7)
 
 h = 0;                  % Desired forecast horizon
 
-DUM = double(dates == datenum(2020,1:7,1));          %%% [수정] COVID 더미 2020M1~M7 (diff 기준)
+DUM = double(dates == datenum(2020,1:7,1));          %%% [수정] COVID 더미 2020M1~M7
 GX = [];                                             %%% [수정] 한국 식 외생변수: 글로벌 8변수의 0~q시차
 for l = 0:q
     GX = [GX, [nan(l,8); data(1:end-l,1:8)]];
@@ -84,28 +81,28 @@ agnostic = 'irfs';  % select: 'structural' or 'irfs';
 
         %%% [수정] Volcker MP 제약을 svar_diff.do 부호제약으로 교체. 글로벌 SRG, 한국 SRK로 나누고 아래 블록별 실행에서 SR에 넣는다
         %%% [수정] 충격 번호는 처음 나온 순서: 글로벌 1 S*, 2 D*, 3 MP*, 4 F*, 5 UF*, 6 UP*, 7~8 잔여 / 한국 1 S, 2 D, 3 MP, 4 F, 5 U, 6 잔여
-        SRG{1}  = {'S*', {'dlusip'}                             ,0, -1};   % S*: 생산 ↓
-        SRG{2}  = {'S*', {'dluscpi'}                            ,0,  1};   % S*: 물가 ↑
-        SRG{3}  = {'D*', {'dlusip','dluscpi','us2y'}             ,0, -1};   % D*: 생산·물가·금리 ↓
+        SRG{1}  = {'S*', {'lusip'}                             ,0, -1};   % S*: 생산 ↓
+        SRG{2}  = {'S*', {'luscpi'}                            ,0,  1};   % S*: 물가 ↑
+        SRG{3}  = {'D*', {'lusip','luscpi','us_ssr'}             ,0, -1};   % D*: 생산·물가·금리 ↓
         SRG{4}  = {'D*', {'gz','lvix','lusepu'}            ,0,  1};   % D*: GZ·VIX·미 EPU ↑
-        SRG{5}  = {'MP*',{'us2y','gz'}                         ,0,  1};   % MP*: 금리·GZ ↑
-        SRG{6}  = {'MP*',{'dluscpi'}                            ,0, -1};   % MP*: 물가 ↓
+        SRG{5}  = {'MP*',{'us_ssr','gz'}                         ,0,  1};   % MP*: 금리·GZ ↑
+        SRG{6}  = {'MP*',{'luscpi'}                            ,0, -1};   % MP*: 물가 ↓
         SRG{7}  = {'F*', {'gz'}                            ,0,  1};   % F*: GZ ↑
         SRG{8}  = {'UF*',{'lvix'}                          ,0,  1};   % UF*: VIX ↑
         SRG{9}  = {'UP*',{'lusepu'}                        ,0,  1};   % UP*: 미 EPU ↑
 
-        SRK{1}  = {'S',  {'dlip'}                          ,0, -1};   %%% [수정] S: IP ↓
-        SRK{2}  = {'S',  {'dlcpi'}                         ,0,  1};   %%% [수정] S: CPI ↑
-        SRK{3}  = {'D',  {'dlip','dlcpi'}                  ,0, -1};   %%% [수정] D: IP·CPI ↓
+        SRK{1}  = {'S',  {'lip'}                          ,0, -1};   %%% [수정] S: IP ↓
+        SRK{2}  = {'S',  {'lcpi'}                         ,0,  1};   %%% [수정] S: CPI ↑
+        SRK{3}  = {'D',  {'lip','lcpi'}                  ,0, -1};   %%% [수정] D: IP·CPI ↓
         SRK{4}  = {'D',  {'kr_call'}                       ,1, -1};   %%% [수정] D: 콜금리 ↓ (1개월)
         SRK{5}  = {'D',  {'kr_call'}                       ,2, -1};   %%% [수정] D: 콜금리 ↓ (2개월)
         SRK{6}  = {'MP', {'kr_call'}                       ,0,  1};   %%% [수정] MP: 콜금리 ↑ (당월)
         SRK{7}  = {'MP', {'kr_call'}                       ,1,  1};   %%% [수정] MP: 콜금리 ↑ (1개월)
-        SRK{8}  = {'MP', {'dlfx'}                          ,0, -1};   %%% [수정] MP: 원/달러 ↓ (절상)
+        SRK{8}  = {'MP', {'lfx'}                          ,0, -1};   %%% [수정] MP: 원/달러 ↓ (절상)
         SRK{9}  = {'F',  {'spread'}                        ,0,  1};   %%% [수정] F: 스프레드 ↑
         SRK{10} = {'U',  {'lkrepu'}                        ,0,  1};   %%% [수정] U: KR EPU ↑
         SRK{11} = {'D',  {'spread','lkrepu'}               ,0,  1};   %%% [추가] D: 스프레드·KR EPU ↑
-        SRK{12} = {'MP', {'dlcpi'}                         ,0, -1};   %%% [추가] MP: CPI ↓
+        SRK{12} = {'MP', {'lcpi'}                         ,0, -1};   %%% [추가] MP: CPI ↓
         SRK{13} = {'MP', {'spread'}                        ,0,  1};   %%% [추가] MP: 스프레드 ↑
 
     % Set up Elasticity Bound Restrictions
@@ -179,7 +176,7 @@ exog = DUM;
 SR = SRG;
 NS = NSG;  NT = NTG;  glob = [];    %%% [수정] 서사제약. 글로벌 블록은 글로벌 기여 비교 없음
 Qs_per_BetaSigma = 100000;           %%% [수정] 축약형 1개당 회전 수 (svar_diff.do Rg)
-cumulateWhich = [1 2 4 8];          %%% [수정] 차분 변수 IRF를 수준 반응으로 누적 (dlusip, dluscpi, dloil, dldxy)
+cumulateWhich = [];                 %%% [수정] 수준 변수라 누적하지 않음
 
 Run_SVAR_fast_koo    %%% [수정] `Run_SVAR_fast_koo.m` 파일 참고
 
@@ -199,7 +196,7 @@ NS = NSK;  NT = NTK;        %%% [수정] 서사제약 + 2024M12 Type A 글로벌
 glob.idxC0 = constant + size(DUM,2) + (1:8);   %%% [수정] 한국 식 계수 중 글로벌 동시기 변수 행 (상수, 더미 다음)
 Qs_per_BetaSigma = 5000;    %%% [수정] svar_diff.do Rk
 p = pK;                     %%% [추가] 국내 블록 시차. 글로벌 블록 저장과 glob 넘기기가 끝난 뒤라 글로벌 쪽에는 영향 없음
-cumulateWhich = [1 2 5];    %%% [수정] dlip, dlcpi, dlfx 누적
+cumulateWhich = [];         %%% [수정] 수준 변수라 누적하지 않음
 
 Run_SVAR_fast_koo    %%% [수정] `Run_SVAR_fast_koo.m` 파일 참고
 
